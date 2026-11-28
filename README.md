@@ -33,6 +33,22 @@ Assuming all IPSWs are present, here is the usage!
 
 `./build-ipsw.sh`
 
+## Tips and speech input
+
+The builder makes Tips request the iPhone 8 catalogue. This affects only
+Tips, not the device model reported to other apps.
+
+On a rootless jailbroken SE running 16.1, there is also an **optional** speech
+input workaround. It is not installed by the IPSW builder. On a Mac with
+Xcode's iPhoneOS SDK, run `bash extras/speech-route/build.sh`. Open the
+resulting `extras/speech-route/SpeechRouteSE-0.4-rootless.deb` in Sileo and
+restart userspace. To undo, uninstall **Speech Route SE** and restart userspace.
+
+On an `iPhone8,4` running `20B82`, this allowed dictation in Notes, Siri
+input via the Home button, and voice enrollment in Settings. It does not
+fix quiet Voice Memos recordings, audible Siri replies, or hands-free
+"Hey Siri". Enrollment completing does not mean the wake phrase is detected.
+
 # What works
 
 - Baseband (cellular functionality is NOT fully tested, as my SE 1 is carrier locked to AT&T)

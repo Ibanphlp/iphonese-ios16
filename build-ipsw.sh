@@ -3,11 +3,6 @@
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-if ! speech_sdk=$(xcrun --sdk iphoneos --show-sdk-path); then
-    echo "Xcode with the iPhoneOS SDK is required for the built-in speech route fix." >&2
-    exit 1
-fi
-
 echo "Enter your sudo password when prompted to"
 sudo -v || exit 1
 
@@ -150,18 +145,6 @@ sudo chmod 755 rootfs16/System/Library/DriverExtensions/com.apple.DriverKit-Appl
 sudo chown root:wheel rootfs16/System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN
 # Fix emoji keyboard
 sudo ln -s /System/Library/Fonts/CoreAddition/AppleColorEmoji-160px.ttc rootfs16/System/Library/Fonts/Core/AppleColorEmoji.ttc
-# Link the speech workaround only into its two clients; no tweak loader on the device.
-speech_lib=/usr/lib/SpeechRouteSE.dylib
-speech_clients=(/System/Library/PrivateFrameworks/CoreSpeech.framework/corespeechd /Applications/Preferences.app/Preferences)
-xcrun --sdk iphoneos clang -target arm64-apple-ios16.1 -isysroot "$speech_sdk" -Os \
-    -fobjc-arc -dynamiclib -framework Foundation -framework AVFAudio -install_name "$speech_lib" \
-    patchsrc/SpeechRouteSE.m -o work/SpeechRouteSE.dylib
-codesign -f -s - work/SpeechRouteSE.dylib
-sudo install -o root -g wheel -m 755 work/SpeechRouteSE.dylib "rootfs16$speech_lib"
-for client in "${speech_clients[@]}"; do
-    ./bin/speechroute "rootfs16$client" "work/${client##*/}"
-    sudo install -o root -g wheel -m 755 "work/${client##*/}" "rootfs16$client"
-done
 # Backboardd patches
 ./bin/backboarddpatcher rootfs16/usr/libexec/backboardd work/backboardd.patch
 ./bin/ldid -e rootfs16/usr/libexec/backboardd > work/ents.plist
@@ -238,6 +221,8 @@ sudo mv -v work/dyld09 rootfs16/System/Library/Caches/com.apple.dyld/dyld_shared
 sudo mv -v work/dyld11 rootfs16/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.11
 ./bin/dscpatch rootfs16/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.13 work/dyld13 -H work/dyld13.cdhash
 sudo mv -v work/dyld13 rootfs16/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.13
+./bin/dscpatch rootfs16/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.29 work/dyld29 -H work/dyld29.cdhash
+sudo mv -v work/dyld29 rootfs16/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.29
 sudo chown root:wheel rootfs16/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64*
 sudo chmod 755 rootfs16/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64*
 
@@ -275,7 +260,6 @@ sudo find rootfs16/System/Library/Extensions/AGXMetalA9.bundle -type f >> work/t
 sudo find rootfs16 -iregex '.*n69.*' -type f >> work/trust_candidates.list
 echo rootfs16/System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN >> work/trust_candidates.list
 echo rootfs16/usr/libexec/backboardd >> work/trust_candidates.list
-printf 'rootfs16%s\n' "$speech_lib" "${speech_clients[@]}" >> work/trust_candidates.list
 
 : > work/trust_macho.list
 sudo bash -c '
@@ -301,7 +285,8 @@ fi
     -H work/dyld07.cdhash \
     -H work/dyld09.cdhash \
     -H work/dyld11.cdhash \
-    -H work/dyld13.cdhash
+    -H work/dyld13.cdhash \
+    -H work/dyld29.cdhash
 
 ./bin/img4 -i work/trustcache.raw -o tmp1/Firmware/098-68807-067.dmg.trustcache -A -T trst
 # All done with the iPad stuff.

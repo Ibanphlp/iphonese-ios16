@@ -159,7 +159,7 @@ xcrun --sdk iphoneos clang -target arm64-apple-ios16.1 -isysroot "$speech_sdk" -
 codesign -f -s - work/SpeechRouteSE.dylib
 sudo install -o root -g wheel -m 755 work/SpeechRouteSE.dylib "rootfs16$speech_lib"
 for client in "${speech_clients[@]}"; do
-    python3 patchsrc/speechroute.py "rootfs16$client" "work/${client##*/}"
+    ./bin/speechroute "rootfs16$client" "work/${client##*/}"
     sudo install -o root -g wheel -m 755 "work/${client##*/}" "rootfs16$client"
 done
 # Backboardd patches
